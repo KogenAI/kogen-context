@@ -1,0 +1,1 @@
+{"deferred":"The correct implementation is the Rust replay harness tests/lifecycle.rs, which replays eight lifecycle paths on real Git checkouts with timing waits, plus navigation docs; it is too large to write and verify honestly within the shaping budget, so the Build writes it."}

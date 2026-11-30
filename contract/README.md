@@ -50,6 +50,10 @@ A search of a root inside a Git checkout may keep an index of the checkout's HEA
 
 This is the expand step of expand-then-contract: no request or packet member is added or removed, version 1 and its schemas are unchanged, and nothing is contracted.
 
+## Index lifecycle
+
+The stateful guarantees of the search index are specified in the Quint model [`.kogen/intents/quint-spec-replay-overhaul/model.qnt`](../.kogen/intents/quint-spec-replay-overhaul/model.qnt): the commit index and the tree snapshot of each exact revision, the working tree overlay, and the answer of a search. Each `run` of the model is a required path: `coldBuild`, `warmReuse`, `overlayEdits`, `revisionMove`, `racyRebuild`, `invalidRebuild`, `unwritableCache` and `gitFailure`. The Rust harness [`tests/lifecycle.rs`](../tests/lifecycle.rs), run by the configured `cargo test`, replays every required path against the real binary on real Git checkouts in temporary directories; it fails when a required path has no replay or a replay's assertions fail, and prints one `evidence` line and one `replayed <name>` line per path (run with `--nocapture`). The concrete examples live in the acceptance feature beside the model.
+
 ## Files
 
 - [`request.schema.json`](request.schema.json): the JSON Schema (draft 2020-12) of the version 1 request.
