@@ -444,10 +444,16 @@ fn parse_line_number(s: &str) -> Option<u128> {
 }
 
 fn validate_range(start: &str, end: &str) -> Result<(u128, u128), Refusal> {
-    let (Some(start_n), Some(end_n)) = (parse_line_number(start), parse_line_number(end)) else {
+    let Some(start_n) = parse_line_number(start) else {
         return Err(Refusal::new(
             "invalid_range",
-            "start and end must be positive integers",
+            "start must be a positive integer",
+        ));
+    };
+    let Some(end_n) = parse_line_number(end) else {
+        return Err(Refusal::new(
+            "invalid_range",
+            "end must be a positive integer",
         ));
     };
     check_range(start_n, end_n, MAX_READ_LINES)?;
@@ -808,11 +814,31 @@ mod tests {
         assert_eq!(validate_range("1", "200").ok(), Some((1, 200)));
         assert_eq!(
             message("0", "2").as_deref(),
-            Some("start and end must be positive integers")
+            Some("start must be a positive integer")
         );
         assert_eq!(
             message("x", "2").as_deref(),
-            Some("start and end must be positive integers")
+            Some("start must be a positive integer")
+        );
+        assert_eq!(
+            message("1.5", "2").as_deref(),
+            Some("start must be a positive integer")
+        );
+        assert_eq!(
+            message("1", "0").as_deref(),
+            Some("end must be a positive integer")
+        );
+        assert_eq!(
+            message("1", "x").as_deref(),
+            Some("end must be a positive integer")
+        );
+        assert_eq!(
+            message("1", "1.5").as_deref(),
+            Some("end must be a positive integer")
+        );
+        assert_eq!(
+            message("0", "0").as_deref(),
+            Some("start must be a positive integer")
         );
         assert_eq!(
             message("3", "2").as_deref(),
