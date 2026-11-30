@@ -476,6 +476,42 @@ fn stdout_failure_version_writes_one_json_line_on_stderr() {
     assert_eq!(String::from_utf8(out.stderr).unwrap(), OUTPUT_FAILED);
 }
 
+/// Runs a valid read with standard output appended to a readable capture file
+/// that rejects writes: `ulimit -S -f 0` lowers only the soft file-size limit
+/// to zero (the hard limit stays untouched), and ignoring `XFSZ` makes the
+/// write fail instead of killing the process. Unlike `/dev/full`, the capture
+/// can be read back, so a leaked prefix of the packet would be observed.
+/// Works on Linux and macOS without skipping.
+#[cfg(unix)]
+#[test]
+fn stdout_failure_read_exits_1_and_leaves_stdout_empty() {
+    use std::process::Stdio;
+    let c = Checkout::new("stdout-failure-read");
+    c.write("notes.txt", b"alpha\nbeta\n");
+    let root = c.root();
+    let root = path_str(&root);
+    assert_eq!(
+        stdout(&run(&["read", root, "notes.txt", "1", "2"])),
+        "{\"path\":\"notes.txt\",\"start\":1,\"end\":2,\"total_lines\":2,\"lines\":[{\"line\":1,\"text\":\"alpha\"},{\"line\":2,\"text\":\"beta\"}]}\n"
+    );
+    let capture = c.0.join("stdout-capture");
+    fs::write(&capture, b"").unwrap();
+    let out = Command::new("sh")
+        .arg("-c")
+        .arg("ulimit -S -f 0; trap '' XFSZ; exec \"$0\" read \"$1\" notes.txt 1 2 >> \"$2\"")
+        .arg(env!("CARGO_BIN_EXE_kogen-context"))
+        .arg(root)
+        .arg(path_str(&capture))
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(String::from_utf8(out.stderr).unwrap(), OUTPUT_FAILED);
+    // The capture file, never `out.stdout`, observes what reached stdout.
+    assert_eq!(fs::read(&capture).unwrap(), b"");
+}
+
 /// A JSON string literal for a path made of plain characters.
 fn crate_json(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
