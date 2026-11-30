@@ -295,6 +295,78 @@ fn version_prints_one_line_and_takes_no_argument() {
     );
 }
 
+const RELEASE_TAG: &str = "KOGEN_CONTEXT_RELEASE_TAG";
+const RELEASE_COMMIT: &str = "KOGEN_CONTEXT_RELEASE_COMMIT";
+
+/// Builds `kogen-context` in its own target directory with the two release
+/// metadata variables set as given (`None` leaves one unset) and returns the
+/// output of that binary's `version` command.
+fn built_version(case: &str, tag: Option<&str>, commit: Option<&str>) -> Output {
+    let scratch = Checkout::new(&format!("version-{case}"));
+    let target = scratch.root();
+    let mut build = Command::new(env!("CARGO"));
+    build
+        .args(["build", "--locked", "--offline", "--bin", "kogen-context"])
+        .arg("--manifest-path")
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+        .env("CARGO_TARGET_DIR", &target)
+        .env_remove(RELEASE_TAG)
+        .env_remove(RELEASE_COMMIT);
+    if let Some(tag) = tag {
+        build.env(RELEASE_TAG, tag);
+    }
+    if let Some(commit) = commit {
+        build.env(RELEASE_COMMIT, commit);
+    }
+    let built = build.output().unwrap();
+    assert!(
+        built.status.success(),
+        "cargo build for {case} failed: {}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let binary = target
+        .join("debug")
+        .join(format!("kogen-context{}", std::env::consts::EXE_SUFFIX));
+    Command::new(binary).arg("version").output().unwrap()
+}
+
+fn development_line() -> String {
+    format!(
+        "kogen-context {} (development build)\n",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
+#[test]
+fn version_without_release_metadata_prints_the_development_line() {
+    let out = built_version("development", None, None);
+    assert_eq!(stdout(&out), development_line());
+}
+
+#[test]
+fn version_with_release_metadata_prints_the_tag_and_commit_line() {
+    let out = built_version("release", Some("v9.8.7-test"), Some("0123abcd"));
+    assert_eq!(
+        stdout(&out),
+        format!(
+            "kogen-context {} (tag v9.8.7-test, commit 0123abcd)\n",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+}
+
+#[test]
+fn version_without_release_commit_prints_the_development_line() {
+    let out = built_version("missing-commit", Some("v9.8.7-test"), None);
+    assert_eq!(stdout(&out), development_line());
+}
+
+#[test]
+fn version_without_release_tag_prints_the_development_line() {
+    let out = built_version("missing-tag", None, Some("0123abcd"));
+    assert_eq!(stdout(&out), development_line());
+}
+
 const HELP_LIST: &str = "usage:\n  kogen-context search ROOT LITERAL\n  kogen-context read ROOT PATH START END\n  kogen-context request\n  kogen-context version\n";
 
 #[test]
