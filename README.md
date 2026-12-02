@@ -61,9 +61,9 @@ Kogen Context is in development. Each invocation searches or reads one directory
 ## Source map
 
 - [`src/`](src/): Rust source for the CLI
-- [`contract/`](contract/): the version 1 request and packet schemas, examples and fixture checkout
+- [CLI contract](contract/README.md): invocation, limits, version 1 request and packet schemas, and fixture examples
 - [`tests/`](tests/): Rust integration tests, including the contract test and the golden packet test; `tests/index.rs` runs searches on real Git checkouts and checks the index files, and `tests/index_bench.rs` is the ignored benchmark against ripgrep
-- [`tests/lifecycle.rs`](tests/lifecycle.rs): the replay harness of the index lifecycle model `.kogen/intents/quint-spec-replay-overhaul/model.qnt`; see [Index lifecycle](contract/README.md#index-lifecycle)
+- [`tests/lifecycle.rs`](tests/lifecycle.rs): the native replay harness for the [maintained index lifecycle model](.kogen/models/quint-spec-replay-overhaul/model.qnt); see [Index lifecycle](contract/README.md#index-lifecycle)
 - [`tests/corpus/`](tests/corpus/): the fixture corpus, a Go, a JS/TS and a Python checkout with binary, oversized and escaping symlinked paths
 - [`tests/goldens/`](tests/goldens/): the golden requests and packets of `kogen-context request` over the corpus
 - [`tests/ranking/`](tests/ranking/): the ranking fixtures (a REPL and a WPT shape) and their golden requests and packets, run by `tests/ranking.rs`

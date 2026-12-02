@@ -52,7 +52,32 @@ This is the expand step of expand-then-contract: no request or packet member is 
 
 ## Index lifecycle
 
-The stateful guarantees of the search index are specified in the Quint model [`.kogen/intents/quint-spec-replay-overhaul/model.qnt`](../.kogen/intents/quint-spec-replay-overhaul/model.qnt): the commit index and the tree snapshot of each exact revision, the working tree overlay, and the answer of a search. Each `run` of the model is a required path: `coldBuild`, `warmReuse`, `overlayEdits`, `revisionMove`, `racyRebuild`, `invalidRebuild`, `unwritableCache` and `gitFailure`. The Rust harness [`tests/lifecycle.rs`](../tests/lifecycle.rs), run by the configured `cargo test`, replays every required path against the real binary on real Git checkouts in temporary directories; it fails when a required path has no replay or a replay's assertions fail, and prints one `evidence` line and one `replayed <name>` line per path (run with `--nocapture`). The concrete examples live in the acceptance feature beside the model.
+The [maintained Quint model](../.kogen/models/quint-spec-replay-overhaul/model.qnt) describes the abstract lifecycle of the commit index and tree snapshot for each revision, the working-tree overlay, and search answers. Its [model configuration](../.kogen/models/quint-spec-replay-overhaul/model.json) lists the invariants and sampling parameters. Quint checks the abstract lifecycle, not the Rust binary or JSON packet bytes; sampled states are not exhaustive coverage.
+
+From the repository root, with the pinned Rust toolchain and a working `git` on `PATH`, run:
+
+```sh
+cargo test --locked --offline --test lifecycle -- --nocapture
+```
+
+Use a Git installation whose system configuration is readable by the account running Cargo. If a package-manager Git on macOS fails with a system-config permission error, put the system utility path first (`export PATH="$(getconf PATH):$PATH"`) before running the replay or the full suite.
+
+The [Rust harness](../tests/lifecycle.rs) also runs under the configured `cargo test --locked --offline`. It reads the required `run` names in model order and checks that each has a native replay before starting any. It dispatches by name, not by generated Quint transitions.
+
+Each replay uses the real `kogen-context request` binary on a temporary Git checkout where indexing is available when Git and the cache are usable, and on a fresh plain copy of the same working-tree files without `.git` and with an unused cache. Both searches use version 1, the `search` operation, the literal `render`, path order and the default limits; only the request's `root` changes. The harness compares the packet bytes on stdout, including the final newline.
+
+The `evidence` line identifies the maintained model bytes by their 64-bit FNV-1a fingerprint and reports the Git and CLI versions. A `replayed <name>` line means the native scenario completed its packet comparisons and its own assertions, in this order:
+
+| Run | Native observation checked |
+| --- | --- |
+| `coldBuild` | The first search creates the commit index and tree snapshot. |
+| `warmReuse` | A second search leaves the cache unchanged. |
+| `overlayEdits` | Edited, added and deleted files affect the answer without a cache rewrite. |
+| `revisionMove` | A new HEAD changes the answer and gets its own index and snapshot. |
+| `racyRebuild` | After the timestamp window, the tree snapshot is replaced without changing the commit index. |
+| `invalidRebuild` | The search repairs the truncated commit index and tree snapshot. |
+| `unwritableCache` | Search still returns the expected packet; the cache must stay empty if the process cannot write to it. |
+| `gitFailure` | With Git absent from `PATH`, cold and warm searches return the expected packets without writing the cache. |
 
 ## Files
 

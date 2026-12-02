@@ -1,5 +1,5 @@
 //! The replay harness of the index lifecycle model
-//! `.kogen/intents/quint-spec-replay-overhaul/model.qnt`. Every `run <name> =`
+//! `.kogen/models/quint-spec-replay-overhaul/model.qnt`. Every `run <name> =`
 //! of the model is a required path; this harness replays each one, in the
 //! model's order, against the real `kogen-context` binary on real Git
 //! checkouts in temporary directories. Every search is compared byte for
@@ -18,7 +18,7 @@ use std::time::{Duration, SystemTime};
 
 /// 2020-01-01T00:00:00Z
 const AGED_SECONDS: u64 = 1_577_836_800;
-const MODEL: &str = ".kogen/intents/quint-spec-replay-overhaul/model.qnt";
+const MODEL: &str = ".kogen/models/quint-spec-replay-overhaul/model.qnt";
 const LITERAL: &str = "render";
 
 const APP: [(&str, &str); 3] = [
