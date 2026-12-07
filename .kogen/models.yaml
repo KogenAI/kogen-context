@@ -1,4 +1,13 @@
 models:
-  shape: {executor: claude-code, model: claude-sonnet-5-5, effort: medium}
-  build: {executor: claude-code, model: claude-sonnet-5-5, effort: medium}
-  review: {executor: claude-code, model: claude-opus-5-5, effort: medium}
+  shape:
+    provider: chatgpt
+    model: gpt-6.1-sol
+    effort: low
+  build:
+    provider: chatgpt
+    model: gpt-6.1-terra
+    effort: high
+  review:
+    provider: chatgpt
+    model: gpt-6.1-terra
+    effort: medium
