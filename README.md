@@ -75,6 +75,8 @@ Kogen Context is in development. Each invocation searches or reads one directory
 
 ## Checks
 
+Run `make check` before finishing a change.
+
 The repo pins Rust 1.99.1 with rustfmt and Clippy. With the Rust toolchain installed, run:
 
 ```sh
