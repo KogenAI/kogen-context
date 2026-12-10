@@ -357,13 +357,9 @@ fn walk_files_inner(
 /// Repo-relative paths of every regular file that a search of `literal`
 /// under the canonical `root` must read: all of them, less the files that
 /// the index shows cannot match.
-pub(crate) fn files_to_search(root: &Path, literal: &str) -> Vec<String> {
-    files_to_search_inner(root, literal, false).unwrap()
-}
-
-fn files_to_search_inner(root: &Path, literal: &str, strict: bool) -> Result<Vec<String>, Refusal> {
+pub(crate) fn files_to_search(root: &Path, literal: &str) -> Result<Vec<String>, Refusal> {
     let overlay = index::open(root, literal);
-    let files = walk_files_inner(root, overlay.is_some(), strict)?;
+    let files = walk_files_inner(root, overlay.is_some(), true)?;
     Ok(files
         .into_iter()
         .filter(|(rel, meta)| {
@@ -383,20 +379,10 @@ fn find_matches(
     max_matches: usize,
     max_chars: usize,
 ) -> Result<(Vec<String>, bool), Refusal> {
-    find_matches_inner(root, literal, max_matches, max_chars, false)
-}
-
-fn find_matches_inner(
-    root: &Path,
-    literal: &str,
-    max_matches: usize,
-    max_chars: usize,
-    strict: bool,
-) -> Result<(Vec<String>, bool), Refusal> {
     let root = checkout_root(root)?;
     let mut matches = Vec::new();
     let mut truncated = false;
-    'files: for rel in files_to_search_inner(&root, literal, strict)? {
+    'files: for rel in files_to_search(&root, literal)? {
         let Some(content) = fs::File::open(root.join(&rel))
             .ok()
             .and_then(read_utf8_blocks)
@@ -424,8 +410,7 @@ fn find_matches_inner(
 }
 
 fn search(root: &Path, literal: &str) -> Result<String, Refusal> {
-    let (matches, truncated) =
-        find_matches_inner(root, literal, MAX_MATCHES, MAX_TEXT_CHARS, true)?;
+    let (matches, truncated) = find_matches(root, literal, MAX_MATCHES, MAX_TEXT_CHARS)?;
     Ok(format!(
         "{{\"query\":{},\"matches\":[{}],\"truncated\":{}}}",
         json_string(literal),

@@ -381,7 +381,7 @@ pub fn find_ranked_matches(
     max_chars: usize,
 ) -> Result<(Vec<String>, bool), Refusal> {
     let root = checkout_root(root)?;
-    let files = files_to_search(&root, literal);
+    let files = files_to_search(&root, literal)?;
     let mut candidates: Vec<Candidate> = Vec::new();
     let mut total = 0usize;
     for (file, rel) in files.iter().enumerate() {

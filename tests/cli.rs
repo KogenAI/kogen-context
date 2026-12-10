@@ -101,9 +101,15 @@ fn search_refuses_unenumerable_nested_directory() {
     }
     if let Some(requests) = requests {
         for request in requests {
-            let packet = stdout(&request);
-            assert!(packet.contains("\"path\":\"app.py\""), "{packet}");
-            assert!(!packet.contains("\"error\""), "{packet}");
+            assert_eq!(request.status.code(), Some(1));
+            assert!(request.stderr.is_empty());
+            let packet = String::from_utf8(request.stdout).unwrap();
+            let message = packet
+                .strip_prefix("{\"version\":1,\"error\":{\"code\":\"io_error\",\"message\":\"")
+                .and_then(|rest| rest.strip_suffix("\"}}\n"))
+                .unwrap();
+            assert!(message.contains("app/locked"), "{packet}");
+            assert!(!packet.contains("\"matches\""), "{packet}");
         }
     }
 }

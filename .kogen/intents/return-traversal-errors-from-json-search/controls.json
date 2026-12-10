@@ -1,0 +1,47 @@
+{
+  "correct": {
+    "files": {
+      "src/main.rs": {
+        "patch": "--- a/src/main.rs\n+++ b/src/main.rs\n@@ -357,8 +357,8 @@\n /// Repo-relative paths of every regular file that a search of `literal`\n /// under the canonical `root` must read: all of them, less the files that\n /// the index shows cannot match.\n-pub(crate) fn files_to_search(root: &Path, literal: &str) -> Vec<String> {\n-    files_to_search_inner(root, literal, false).unwrap()\n+pub(crate) fn files_to_search(root: &Path, literal: &str) -> Result<Vec<String>, Refusal> {\n+    files_to_search_inner(root, literal, true)\n }\n \n fn files_to_search_inner(root: &Path, literal: &str, strict: bool) -> Result<Vec<String>, Refusal> {\n@@ -383,7 +383,7 @@\n     max_matches: usize,\n     max_chars: usize,\n ) -> Result<(Vec<String>, bool), Refusal> {\n-    find_matches_inner(root, literal, max_matches, max_chars, false)\n+    find_matches_inner(root, literal, max_matches, max_chars, true)\n }\n \n fn find_matches_inner(\n"
+      },
+      "src/rank.rs": {
+        "patch": "--- a/src/rank.rs\n+++ b/src/rank.rs\n@@ -381,7 +381,7 @@\n     max_chars: usize,\n ) -> Result<(Vec<String>, bool), Refusal> {\n     let root = checkout_root(root)?;\n-    let files = files_to_search(&root, literal);\n+    let files = files_to_search(&root, literal)?;\n     let mut candidates: Vec<Candidate> = Vec::new();\n     let mut total = 0usize;\n     for (file, rel) in files.iter().enumerate() {\n"
+      },
+      "tests/cli.rs": {
+        "patch": "--- a/tests/cli.rs\n+++ b/tests/cli.rs\n@@ -101,9 +101,15 @@\n     }\n     if let Some(requests) = requests {\n         for request in requests {\n-            let packet = stdout(&request);\n-            assert!(packet.contains(\"\\\"path\\\":\\\"app.py\\\"\"), \"{packet}\");\n-            assert!(!packet.contains(\"\\\"error\\\"\"), \"{packet}\");\n+            assert_eq!(request.status.code(), Some(1));\n+            assert!(request.stderr.is_empty());\n+            let packet = String::from_utf8(request.stdout).unwrap();\n+            assert!(\n+                packet.starts_with(\"{\\\"version\\\":1,\\\"error\\\":{\\\"code\\\":\\\"io_error\\\",\\\"message\\\":\"),\n+                \"{packet}\"\n+            );\n+            assert!(packet.contains(\"app/locked\"), \"{packet}\");\n+            assert!(!packet.contains(\"\\\"matches\\\"\"), \"{packet}\");\n         }\n     }\n }\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "File order silently skips enumeration errors",
+      "scenario": "Unreadable directory in file order",
+      "step": "Then return-traversal-errors-from-json-search: the response is an \"io_error\" refusal with exit status 1 and no partial matches",
+      "files": {
+        "src/main.rs": {
+          "patch": "--- a/src/main.rs\n+++ b/src/main.rs\n@@ -383,7 +383,7 @@\n     max_matches: usize,\n     max_chars: usize,\n ) -> Result<(Vec<String>, bool), Refusal> {\n-    find_matches_inner(root, literal, max_matches, max_chars, true)\n+    find_matches_inner(root, literal, max_matches, max_chars, false)\n }\n \n fn find_matches_inner(\n"
+        }
+      }
+    },
+    {
+      "name": "Ranked order silently skips enumeration errors",
+      "scenario": "Unreadable directory in ranked order",
+      "step": "Then return-traversal-errors-from-json-search: the response is an \"io_error\" refusal with exit status 1 and no partial matches",
+      "files": {
+        "src/main.rs": {
+          "patch": "--- a/src/main.rs\n+++ b/src/main.rs\n@@ -358,7 +358,7 @@\n /// under the canonical `root` must read: all of them, less the files that\n /// the index shows cannot match.\n pub(crate) fn files_to_search(root: &Path, literal: &str) -> Result<Vec<String>, Refusal> {\n-    files_to_search_inner(root, literal, true)\n+    files_to_search_inner(root, literal, false)\n }\n \n fn files_to_search_inner(root: &Path, literal: &str, strict: bool) -> Result<Vec<String>, Refusal> {\n"
+        }
+      }
+    },
+    {
+      "name": "Traversal refusal has the wrong type",
+      "scenario": "Unreadable directory in file order",
+      "step": "Then return-traversal-errors-from-json-search: the response is an \"io_error\" refusal with exit status 1 and no partial matches",
+      "files": {
+        "src/main.rs": {
+          "patch": "--- a/src/main.rs\n+++ b/src/main.rs\n@@ -310,7 +310,7 @@\n     while let Some((dir, prefix)) = pending.pop() {\n         let error = |error| {\n             Refusal::new(\n-                \"io_error\",\n+                \"not_found\",\n                 format!(\"cannot enumerate directory: {}: {error}\", dir.display()),\n             )\n         };\n"
+        }
+      }
+    }
+  ]
+}
