@@ -1,6 +1,9 @@
 //! Finding the Git directory and HEAD commit of a checkout, and the read-only
 //! `git` runs that build an index.
 
+#[path = "reftable.rs"]
+mod reftable;
+
 use std::ffi::OsString;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -91,6 +94,9 @@ fn read_ref(git_dir: &Path, common: &Path, name: &str) -> Option<String> {
 /// The commit id in HEAD, read from the files of the Git directory.
 pub fn read_head(git_dir: &Path) -> Option<String> {
     let common = common_dir(git_dir);
+    if common.join("reftable/tables.list").exists() {
+        return reftable::head(git_dir, &common);
+    }
     let mut content = read_text(&git_dir.join("HEAD"))?;
     for _ in 0..=MAX_REF_HOPS {
         if is_object_id(&content) {
@@ -127,15 +133,9 @@ impl Checkout {
         output.status.success().then_some(output.stdout)
     }
 
-    /// The commit id of HEAD: read from the files, else asked of Git (for
-    /// refs that are not in files).
+    /// The commit id of HEAD, resolved in-process from the current ref store.
     pub fn head_commit(&self) -> Option<String> {
-        if let Some(id) = read_head(&self.git_dir) {
-            return Some(id);
-        }
-        let out = self.output(&["rev-parse", "--verify", "--quiet", "HEAD"])?;
-        let id = String::from_utf8(out).ok()?.trim().to_owned();
-        is_object_id(&id).then_some(id)
+        read_head(&self.git_dir)
     }
 
     /// The path and blob id of every regular file (mode 100644 or 100755)
@@ -455,18 +455,57 @@ mod tests {
     }
 
     #[test]
-    fn head_commit_asks_git_when_the_refs_are_not_files() {
-        let d = Dir::new("head-reftable");
-        if git(&d.0, &["init", "-q", "--ref-format=reftable"]).is_none() {
+    fn head_commit_reads_current_reftable_without_git() {
+        // Run the lookups in a child with an empty PATH, without changing the
+        // environment of other concurrently running tests.
+        const CHILD: &str = "KOGEN_REFTABLE_HEAD_CHILD";
+        if let Some(dir) = std::env::var_os(CHILD) {
+            let checkout = discover(Path::new(&dir)).unwrap();
+            let expected = fs::read_to_string(Path::new(&dir).join("expected")).unwrap();
+            assert_eq!(checkout.head_commit(), Some(expected));
             return;
         }
-        d.write("a.txt", "a\n");
-        git(&d.0, &["add", "-A"]).unwrap();
-        git(&d.0, &["commit", "-q", "-m", "one"]).unwrap();
-        let id = git(&d.0, &["rev-parse", "HEAD"]).unwrap();
-        let checkout = discover(&d.0).unwrap();
-        assert_eq!(read_head(&checkout.git_dir), None);
-        assert_eq!(checkout.head_commit().as_deref(), Some(id.as_str()));
+        for hash in ["sha1", "sha256"] {
+            let d = Dir::new(&format!("head-reftable-{hash}"));
+            git(
+                &d.0,
+                &[
+                    "init",
+                    "-q",
+                    "--ref-format=reftable",
+                    &format!("--object-format={hash}"),
+                ],
+            )
+            .unwrap();
+            let check = |expected: &str| {
+                d.write("expected", expected);
+                let status = Command::new(std::env::current_exe().unwrap())
+                    .args([
+                        "--exact",
+                        "index::git::tests::head_commit_reads_current_reftable_without_git",
+                    ])
+                    .env(CHILD, &d.0)
+                    .env("PATH", "")
+                    .status()
+                    .unwrap();
+                assert!(status.success());
+            };
+            d.write("a.txt", "a\n");
+            git(&d.0, &["add", "a.txt"]).unwrap();
+            git(&d.0, &["commit", "-q", "-m", "one"]).unwrap();
+            let old = git(&d.0, &["rev-parse", "HEAD"]).unwrap();
+            check(&old);
+            d.write("a.txt", "b\n");
+            git(&d.0, &["add", "a.txt"]).unwrap();
+            git(&d.0, &["commit", "-q", "-m", "two"]).unwrap();
+            let new = git(&d.0, &["rev-parse", "HEAD"]).unwrap();
+            assert_ne!(old, new);
+            check(&new);
+            git(&d.0, &["pack-refs", "--all"]).unwrap();
+            check(&new);
+            git(&d.0, &["checkout", "-q", "--detach", &old]).unwrap();
+            check(&old);
+        }
     }
 
     #[test]

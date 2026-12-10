@@ -562,6 +562,12 @@ fn concurrent_searches_on_an_empty_cache_leave_one_complete_index() {
 fn a_snapshot_made_while_files_were_recent_is_made_again_once_later() {
     let mut s = Scenario::new("racy");
     s.checkout("app", &APP);
+    // Keep a committed file untrustworthy even if process startup takes longer
+    // than the race window. age() below then makes it safe to snapshot.
+    set_mtime(
+        &s.path("app/README.md"),
+        SystemTime::now() + Duration::from_secs(24 * 60 * 60),
+    );
     s.search("app", "render", Search::Request("path"));
     s.write(
         "app/src/draw.go",
@@ -790,6 +796,12 @@ fn retention_young_index_files_are_kept() {
 fn retention_files_used_by_the_search_are_kept() {
     let mut s = Scenario::new("retention-used");
     s.checkout("app", &APP);
+    // Force an initially racy snapshot independently of Git/process latency,
+    // so aging below causes publication and therefore retention pruning.
+    set_mtime(
+        &s.path("app/README.md"),
+        SystemTime::now() + Duration::from_secs(24 * 60 * 60),
+    );
     s.search("app", "render", Search::Cli);
     let expected = s.cache_files();
     s.write("app/extra.txt", "render extra\n");

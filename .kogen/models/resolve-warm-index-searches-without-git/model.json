@@ -1,0 +1,11 @@
+{
+  "None": false,
+  "Path": ".kogen/models/resolve-warm-index-searches-without-git/model.qnt",
+  "Invariants": [
+    "CurrentHead",
+    "WarmWithoutGit"
+  ],
+  "Seed": "17",
+  "Samples": "100",
+  "Steps": "30"
+}
