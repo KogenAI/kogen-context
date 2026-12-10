@@ -1,0 +1,31 @@
+{
+  "correct": {
+    "files": {
+      "src/index.rs": {
+        "patch": "--- a/src/index.rs\n+++ b/src/index.rs\n@@ -30,10 +30,10 @@\n \n /// The overlay for a search of `literal` under the canonical `root`, or\n /// `None` when the search must scan every file: no cache directory outside\n-/// the root, no Git checkout, no HEAD commit, or `git` failed on a build.\n+/// the checkout, no Git checkout, no HEAD commit, or `git` failed on a build.\n pub fn open(root: &Path, literal: &str) -> Option<Overlay> {\n-    let cache = Cache::locate(root)?;\n     let checkout = git::discover(root)?;\n+    let cache = Cache::locate(&checkout.top)?;\n     let commit = checkout.head_commit()?;\n     let prefix = root.strip_prefix(&checkout.top).ok()?.to_str()?;\n     let (index, commit_published) = load_commit_index(&cache, &checkout, &commit)?;\n"
+      }
+    }
+  },
+  "wrong": [
+    {
+      "name": "Validate only against the search root",
+      "scenario": "Sibling cache",
+      "step": "And keep-the-index-cache-outside-the-checkout: no cache files were created, changed or pruned",
+      "files": {
+        "src/index.rs": {
+          "patch": "--- a/src/index.rs\n+++ b/src/index.rs\n@@ -32,8 +32,8 @@\n /// `None` when the search must scan every file: no cache directory outside\n /// the checkout, no Git checkout, no HEAD commit, or `git` failed on a build.\n pub fn open(root: &Path, literal: &str) -> Option<Overlay> {\n+    let cache = Cache::locate(root)?;\n     let checkout = git::discover(root)?;\n-    let cache = Cache::locate(&checkout.top)?;\n     let commit = checkout.head_commit()?;\n     let prefix = root.strip_prefix(&checkout.top).ok()?.to_str()?;\n     let (index, commit_published) = load_commit_index(&cache, &checkout, &commit)?;\n"
+        }
+      }
+    },
+    {
+      "name": "Disable indexing for every subdirectory search",
+      "scenario": "Outside cache",
+      "step": "And keep-the-index-cache-outside-the-checkout: the cache contains the commit index and subdirectory snapshot",
+      "files": {
+        "src/index.rs": {
+          "patch": "--- a/src/index.rs\n+++ b/src/index.rs\n@@ -34,6 +34,9 @@\n pub fn open(root: &Path, literal: &str) -> Option<Overlay> {\n     let checkout = git::discover(root)?;\n     let cache = Cache::locate(&checkout.top)?;\n+    if root != checkout.top.as_path() {\n+        return None;\n+    }\n     let commit = checkout.head_commit()?;\n     let prefix = root.strip_prefix(&checkout.top).ok()?.to_str()?;\n     let (index, commit_published) = load_commit_index(&cache, &checkout, &commit)?;\n"
+        }
+      }
+    }
+  ]
+}

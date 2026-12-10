@@ -30,10 +30,10 @@ pub struct Overlay {
 
 /// The overlay for a search of `literal` under the canonical `root`, or
 /// `None` when the search must scan every file: no cache directory outside
-/// the root, no Git checkout, no HEAD commit, or `git` failed on a build.
+/// the checkout, no Git checkout, no HEAD commit, or `git` failed on a build.
 pub fn open(root: &Path, literal: &str) -> Option<Overlay> {
-    let cache = Cache::locate(root)?;
     let checkout = git::discover(root)?;
+    let cache = Cache::locate(&checkout.top)?;
     let commit = checkout.head_commit()?;
     let prefix = root.strip_prefix(&checkout.top).ok()?.to_str()?;
     let (index, commit_published) = load_commit_index(&cache, &checkout, &commit)?;

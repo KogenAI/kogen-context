@@ -33,21 +33,17 @@ impl Scenario {
         fs::create_dir_all(dir.join("home")).unwrap();
         Scenario { dir, next_plain: 0 }
     }
-
     fn cache(&self) -> PathBuf {
         self.dir.join("cache")
     }
-
     fn path(&self, rel: &str) -> PathBuf {
         self.dir.join(rel)
     }
-
     fn write(&self, rel: &str, content: &str) {
         let file = self.path(rel);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, content).unwrap();
     }
-
     fn git(&self, dir: &str, args: &[&str]) -> String {
         let out = Command::new("git")
             .args(["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false"])
@@ -74,7 +70,6 @@ impl Scenario {
         );
         String::from_utf8(out.stdout).unwrap()
     }
-
     /// A committed Git checkout.
     fn checkout(&self, name: &str, files: &[(&str, &str)]) {
         for (rel, content) in files {
@@ -83,16 +78,13 @@ impl Scenario {
         self.git(name, &["init", "-q"]);
         self.commit(name);
     }
-
     fn commit(&self, name: &str) {
         self.git(name, &["add", "-A"]);
         self.git(name, &["commit", "-q", "-m", "change"]);
     }
-
     fn head(&self, name: &str) -> String {
         self.git(name, &["rev-parse", "HEAD"]).trim().to_owned()
     }
-
     /// Gives every file outside `.git` a whole-second modification time in
     /// 2020 and waits until its change time is more than 2 seconds old.
     fn age(&self) {
@@ -116,13 +108,11 @@ impl Scenario {
         }
         std::thread::sleep(Duration::from_millis(3200));
     }
-
     fn env(&self, command: &mut Command) {
         command
             .env("XDG_CACHE_HOME", self.cache())
             .env("HOME", self.path("home"));
     }
-
     fn command(&self, search: Search, root: &Path, literal: &str) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_kogen-context"));
         match search {
@@ -136,13 +126,11 @@ impl Scenario {
             .stderr(Stdio::piped());
         command
     }
-
     fn run(&self, search: Search, root: &Path, literal: &str) -> Output {
         let mut child = self.command(search, root, literal).spawn().unwrap();
         feed(&mut child, search, root, literal);
         child.wait_with_output().unwrap()
     }
-
     /// Searches `root` (a path below the scenario directory) and checks that
     /// the output is byte for byte the one on a plain copy of its checkout
     /// and that the checkouts did not change. Returns the stdout.
@@ -157,7 +145,6 @@ impl Scenario {
         self.assert_like_plain(root, literal, search, &out);
         String::from_utf8(out.stdout).unwrap()
     }
-
     fn assert_like_plain(&mut self, root: &str, literal: &str, search: Search, out: &Output) {
         assert!(
             out.stderr.is_empty(),
@@ -186,7 +173,6 @@ impl Scenario {
         );
         assert_eq!(out.status.code(), Some(0));
     }
-
     /// Every file and directory below the scenario's checkouts with what
     /// `lstat` and the content show, `.git` included.
     fn checkouts_state(&self) -> BTreeMap<PathBuf, String> {
@@ -200,7 +186,6 @@ impl Scenario {
         }
         state
     }
-
     /// The files in the cache directory, relative to it, with their state.
     fn cache_state(&self) -> BTreeMap<PathBuf, String> {
         let mut state = BTreeMap::new();
@@ -209,7 +194,6 @@ impl Scenario {
         }
         state
     }
-
     fn cache_files(&self) -> Vec<String> {
         let mut files = Vec::new();
         fn walk(dir: &Path, base: &Path, files: &mut Vec<String>) {
@@ -228,11 +212,9 @@ impl Scenario {
         files.sort();
         files
     }
-
     fn commit_file(&self, name: &str) -> String {
         format!("kogen-context/index-v1/commits/{}", self.head(name))
     }
-
     fn tree_file(&self, commit: &str, root: &str) -> String {
         let canonical = fs::canonicalize(self.path(root)).unwrap();
         format!(
@@ -613,7 +595,7 @@ fn a_snapshot_made_while_files_were_recent_is_made_again_once_later() {
 }
 
 #[test]
-fn no_index_and_nothing_written_without_a_git_checkout_or_a_cache_outside_the_root() {
+fn no_index_and_nothing_written_without_a_git_checkout_or_a_cache_outside_the_checkout() {
     let mut s = Scenario::new("no-index");
     s.checkout(
         "app",
@@ -626,9 +608,14 @@ fn no_index_and_nothing_written_without_a_git_checkout_or_a_cache_outside_the_ro
     s.write("notes/a/b.go", "var x = render\n");
     s.age();
     let home = s.path("home");
-    let cases: [(&str, Option<PathBuf>, Option<PathBuf>); 6] = [
+    let cases: [(&str, Option<PathBuf>, Option<PathBuf>); 7] = [
         ("notes", Some(s.cache()), Some(home.clone())),
         ("app", Some(s.path("app/cache-inside")), Some(home.clone())),
+        (
+            "app/src",
+            Some(s.path("app/cache-sibling")),
+            Some(home.clone()),
+        ),
         ("app", None, Some(s.path("app"))),
         ("app", None, None),
         ("app", None, Some(PathBuf::from("relative-home"))),

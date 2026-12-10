@@ -105,9 +105,9 @@ It needs network access, `git`, `tar` and `python3`, prints one tab-separated re
 
 ## Search index
 
-A search (`kogen-context request` with `"operation": "search"`, and `kogen-context search ROOT LITERAL`) on a root inside a Git checkout uses an index of the checkout's HEAD commit. The index lives in the per-user cache directory, outside the root, and every run of the same user on the host shares it:
+A search (`kogen-context request` with `"operation": "search"`, and `kogen-context search ROOT LITERAL`) on a root inside a Git checkout uses an index of the checkout's HEAD commit. The index lives in the per-user cache directory, outside the checkout top directory, and every run of the same user on the host shares it:
 
-- `$XDG_CACHE_HOME/kogen-context` when `XDG_CACHE_HOME` is an absolute path, else `~/Library/Caches/kogen-context` on macOS and `~/.cache/kogen-context` elsewhere (`HOME` must be absolute).
+- `$XDG_CACHE_HOME/kogen-context` when `XDG_CACHE_HOME` is an absolute path, else `~/Library/Caches/kogen-context` on macOS and `~/.cache/kogen-context` elsewhere (`HOME` must be absolute). If this destination resolves to the checkout top directory or inside it, even outside a subdirectory search root, the search scans directly without publishing or pruning cache files.
 - `index-v1/commits/<commit>` is the commit index: every regular-file blob of the commit with its distinct byte trigrams.
 - `index-v1/trees/<commit>-<root key>` is the tree snapshot of one root: the files whose working-tree bytes were the commit's bytes and whose `lstat` is recorded.
 
@@ -139,7 +139,7 @@ Each build host builds the binary for its own platform: the two Macs build `darw
 - `target/kogen-context-release/TAG/kogen-context-TAG-<platform>`
 - `target/kogen-context-release/TAG/SHA256SUMS`
 
-Running the script again for the same tag replaces that tag's directory. The script prints `SHA256SUMS`.
+Running the script again for the same tag replaces that tag's directory. It prints `SHA256SUMS`.
 
 `scripts/release-check.sh` is the CI-equivalent check of HEAD to run on each host. It runs the same build and fixture tests without a tag, writes no artifacts and prints `release check passed: <platform> <sha256>`.
 
